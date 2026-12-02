@@ -27,6 +27,8 @@ rules:
   domain_suffix:
     - "steamcontent.com"
     - "steamstatic.com"
+    - "st.dl.pinyuncloud.com"
+    - "wmsjsteam.com"
     - "wegame.com.cn"
     - "mihoyo.com"
     - "hoyoverse.com"

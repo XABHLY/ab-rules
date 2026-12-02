@@ -78,16 +78,23 @@ def _merge_domains(groups: list[RuleGroup], feeds: tuple[Fetched, ...]) -> tuple
 
     result = []
     excluded = 0
-    for group in groups:
+    claimed: dict[tuple[str, str], set[str]] = {}
+    for group in sorted(groups, key=lambda item: (item.priority, item.id)):
         additions = []
         for fetched in feeds:
             if fetched.feed.group != group.id or fetched.feed.strategy != "domains":
                 continue
             for rule in fetched.entries:
-                if excludes(rule, group.allowlist) or reserved(rule, group):
+                prior_owners = claimed.get((rule.kind, rule.value), ())
+                if (
+                    excludes(rule, group.allowlist)
+                    or reserved(rule, group)
+                    or any(policies[key] != group.policy_grouped for key in prior_owners)
+                ):
                     excluded += 1
                 else:
                     additions.append(rule)
+                    claimed.setdefault((rule.kind, rule.value), set()).add(group.id)
         result.append(replace(group, rules=group.rules + tuple(additions)))
     return result, excluded
 

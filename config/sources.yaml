@@ -42,7 +42,7 @@ feeds:
     group: gfw_proxy
     format: surge
     strategy: domains
-    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Apple/Apple.list
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Apple/Apple_All_No_Resolve.list
   - id: bm_microsoft
     group: gfw_proxy
     format: surge
