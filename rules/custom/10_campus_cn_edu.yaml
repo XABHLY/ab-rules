@@ -1,0 +1,33 @@
+id: campus_cn_edu
+name: 校园教育与科研
+priority: 20
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "公共教育机构、学术资源、教学平台与公共软件镜像。"
+rules:
+  domain:
+    - "mirrors.tuna.tsinghua.edu.cn"
+    - "mirrors.ustc.edu.cn"
+    - "mirrors.pku.edu.cn"
+    - "mirrors.sjtu.edu.cn"
+    - "mirrors.zju.edu.cn"
+  domain_suffix:
+    - "edu.cn"
+    - "ac.cn"
+    - "cernet.edu.cn"
+    - "cnki.net"
+    - "wanfangdata.com.cn"
+    - "cqvip.com"
+    - "chaoxing.com"
+    - "chsi.com.cn"
+    - "neea.edu.cn"
+    - "icourse163.org"
+    - "xuetangx.com"
+    - "zhihuishu.com"
+    - "rainclassroom.com"
+    - "yuketang.cn"
+    - "coursera.cn"
+    - "xuexi.cn"
+    - "smartedu.cn"

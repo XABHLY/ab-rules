@@ -1,0 +1,80 @@
+# 默认离线读取自维护规则和锁定的 CN IP 快照。
+# blackmatrix7 按细分服务扩充。Apple / Microsoft / Google 只补充黑名单，
+# 高优先级 AI、游戏 CDN、校园和大陆直连策略保留优先权。
+# Loyalsoldier 提供国内域名及 Xray GeoIP 数据生态。广告清单仅作为评审参考，
+# 轻量阻断组仅采用手工审核条目。SagerNet 提供标准 SRS 域名及 CN IP 数据。
+# Perfect-Rules 提供高优例外、同源生成与分流 DNS 的设计参考，配置文件不作为输入。
+tailscale_control_policy: DIRECT
+# 同优冲突始终失败。显式声明可批准不同优先级的同值覆盖。
+overrides: []
+feeds:
+  - id: bm_openai
+    group: ai_services
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/OpenAI/OpenAI.list
+  - id: bm_anthropic
+    group: ai_services
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Claude/Claude.list
+  - id: bm_github
+    group: dev_tools
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/GitHub/GitHub.list
+  - id: bm_paypal
+    group: finance_global
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/PayPal/PayPal.list
+  - id: bm_netflix
+    group: streaming_global
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Netflix/Netflix.list
+  - id: bm_steam
+    group: gaming_proxy
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Steam/Steam.list
+  - id: bm_apple
+    group: gfw_proxy
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Apple/Apple.list
+  - id: bm_microsoft
+    group: gfw_proxy
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Microsoft/Microsoft.list
+  - id: bm_google
+    group: gfw_proxy
+    format: surge
+    strategy: domains
+    url: https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Google/Google.list
+  - id: loyal_cn
+    group: cn_direct
+    format: domains
+    strategy: domains
+    url: https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/direct-list.txt
+  - id: loyal_ads
+    group: reject_lite
+    format: domains
+    strategy: reference
+    url: https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/reject-list.txt
+  - id: sager_cn_domains
+    group: cn_direct
+    format: srs
+    strategy: domains
+    url: https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs
+  - id: sager_cn_networks
+    group: cn_direct
+    format: srs
+    strategy: geoip_cn
+    url: https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs
+  - id: perfect_design
+    group: cn_direct
+    format: reference
+    strategy: reference
+    url: https://raw.githubusercontent.com/n0de-sudo/Perfect-Rules/main/README.md

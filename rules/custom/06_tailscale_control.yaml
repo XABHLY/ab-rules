@@ -1,0 +1,21 @@
+id: tailscale_control
+name: Tailscale 控制面
+priority: 16
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "默认直连。可在 sources.yaml 切换为 PROXY。tailscale.com 与 tailscale.io 后缀覆盖官方 DERP 主机。"
+rules:
+  domain:
+    - "login.tailscale.com"
+    - "controlplane.tailscale.com"
+    - "log.tailscale.io"
+    - "log.tailscale.com"
+    - "pkgs.tailscale.com"
+    - "derp1.tailscale.com"
+    - "derp2.tailscale.com"
+    - "derp3.tailscale.com"
+  domain_suffix:
+    - "tailscale.com"
+    - "tailscale.io"

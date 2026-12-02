@@ -1,0 +1,63 @@
+id: cn_direct
+name: 中国大陆直连
+priority: 90
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "国内公共云、门户、电商、社交、联网检测与中国大陆地址。"
+rules:
+  domain:
+    - "ntp.aliyun.com"
+    - "time.asia.apple.com"
+  domain_suffix:
+    - "cn"
+    - "baidu.com"
+    - "bdstatic.com"
+    - "qq.com"
+    - "weixin.qq.com"
+    - "wechat.com"
+    - "taobao.com"
+    - "tmall.com"
+    - "alicdn.com"
+    - "aliyun.com"
+    - "aliyuncs.com"
+    - "jd.com"
+    - "360buyimg.com"
+    - "pinduoduo.com"
+    - "zhihu.com"
+    - "zhimg.com"
+    - "weibo.com"
+    - "sina.com.cn"
+    - "sohu.com"
+    - "126.com"
+    - "163.com"
+    - "netease.com"
+    - "meituan.com"
+    - "dianping.com"
+    - "ctrip.com"
+    - "12306.cn"
+    - "bytedance.com"
+    - "feishu.cn"
+    - "dingtalk.com"
+    - "wps.cn"
+    - "xiaomi.com"
+    - "mi.com"
+    - "huawei.com"
+    - "icloud.com.cn"
+    - "apple.com.cn"
+    - "cdn-apple.com"
+    - "alidns.com"
+    - "doh.pub"
+    - "dnspod.cn"
+    - "msftconnecttest.com"
+    - "msftncsi.com"
+    - "xiaomiyoupin.com"
+    - "kuaidi100.com"
+    - "tencent.com"
+    - "myqcloud.com"
+    - "qcloud.com"
+    - "baidubce.com"
+    - "volcengine.com"
+  geoip:
+    - "CN"

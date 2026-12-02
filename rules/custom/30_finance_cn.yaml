@@ -1,0 +1,40 @@
+id: finance_cn
+name: 国内支付与金融
+priority: 40
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "国内支付清算、银行和券商。"
+rules:
+  domain:
+    - "pay.weixin.qq.com"
+  domain_suffix:
+    - "alipay.com"
+    - "alipayobjects.com"
+    - "antgroup.com"
+    - "tenpay.com"
+    - "unionpay.com"
+    - "95516.com"
+    - "nupay.cn"
+    - "icbc.com.cn"
+    - "ccb.com"
+    - "abchina.com"
+    - "boc.cn"
+    - "bankcomm.com"
+    - "cmbchina.com"
+    - "psbc.com"
+    - "pingan.com"
+    - "citicbank.com"
+    - "spdb.com.cn"
+    - "cgbchina.com.cn"
+    - "cib.com.cn"
+    - "cmbc.com.cn"
+    - "bankofbeijing.com.cn"
+    - "cebbank.com"
+    - "hxb.com.cn"
+    - "eastmoney.com"
+    - "futunn.com"
+    - "htsec.com"
+    - "chinastock.com.cn"
+    - "cmbchina.biz"

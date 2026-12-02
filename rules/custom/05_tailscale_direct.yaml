@@ -1,0 +1,15 @@
+id: tailscale_direct
+name: Tailscale 数据面
+priority: 8
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "保留 MagicDNS 和 Tailnet IPv4、IPv6 连接。"
+rules:
+  domain_suffix:
+    - "ts.net"
+  ip_cidr:
+    - "100.64.0.0/10"
+  ip_cidr6:
+    - "fd7a:115c:a1e0::/48"

@@ -1,0 +1,123 @@
+name: Rollback Stable Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: "Historical verified release tag to restore to stable (e.g. v2026.12.01-12)"
+        required: true
+        type: string
+      reason:
+        description: "Rollback reason for audit log and AB Nexus notification"
+        required: false
+        default: "Manual operator rollback"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ab-rules-release
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Verify & Restore Historical Release to Stable
+    runs-on: ubuntu-latest
+    env:
+      TARGET_VERSION: ${{ inputs.target_version }}
+      ROLLBACK_REASON: ${{ inputs.reason }}
+      NEXUS_CI_REPORT_URL: ${{ vars.NEXUS_CI_REPORT_URL || '' }}
+      SINGBOX_VERSION: "1.14.6"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate rollback target tag
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET_VERSION}" == "stable" ]] || ! [[ "${TARGET_VERSION}" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$ ]]; then
+            echo "ERROR: Invalid target_version tag." >&2
+            exit 1
+          fi
+
+      - name: Set up Python 3.12 & sing-box
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install package and sing-box
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
+            -o /tmp/sing-box.tar.gz
+          tar -xzf /tmp/sing-box.tar.gz -C /tmp
+          install -m 0755 "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box
+
+      - name: Download, verify SHA-256 and validate target release
+        id: restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p rollback-stage/assets rollback-stage/unpacked
+          if gh release download stable -p manifest.json -D rollback-stage 2>/dev/null; then
+            PREV_VER="$(python -c 'import json; print(json.load(open("rollback-stage/manifest.json"))["version"])')"
+            echo "previous_version=${PREV_VER}" >> "$GITHUB_OUTPUT"
+          else
+            echo "previous_version=" >> "$GITHUB_OUTPUT"
+          fi
+
+          gh release download "${TARGET_VERSION}" -D rollback-stage/assets
+          if tar -tzf rollback-stage/assets/ab-rules-dist.tar.gz | grep -Eq '(^/|^\.\./|/\.\./)'; then
+            echo "ERROR: Unsafe tar path detected." >&2
+            exit 1
+          fi
+          tar -xzf rollback-stage/assets/ab-rules-dist.tar.gz -C rollback-stage/unpacked
+          (cd rollback-stage/unpacked && sha256sum -c SHA256SUMS.txt)
+
+          python -m ab_rules validate \
+            --dist-dir rollback-stage/unpacked \
+            --goldens tests/golden_cases.yaml \
+            --singbox-bin /usr/local/bin/sing-box \
+            --report-out rollback-stage/validation_report.json
+
+      - name: Atomically switch stable release to verified target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view stable >/dev/null 2>&1; then
+            gh release upload stable rollback-stage/assets/* --clobber
+            gh release edit stable \
+              --title "AB-Rules Stable (Rolled back to ${TARGET_VERSION})" \
+              --notes "Rolled back to verified release ${TARGET_VERSION}. Reason: ${ROLLBACK_REASON}"
+          else
+            gh release create stable rollback-stage/assets/* \
+              --title "AB-Rules Stable (Rolled back to ${TARGET_VERSION})" \
+              --notes "Rolled back to verified release ${TARGET_VERSION}. Reason: ${ROLLBACK_REASON}"
+          fi
+
+      - name: Report ROLLBACK audit event to AB Nexus
+        if: env.NEXUS_CI_REPORT_URL != ''
+        env:
+          RULES_SYNC_TOKEN: ${{ secrets.RULES_SYNC_TOKEN }}
+          PREV_VERSION: ${{ steps.restore.outputs.previous_version }}
+        run: |
+          set -euo pipefail
+          python -m ab_rules report-nexus \
+            --url "${NEXUS_CI_REPORT_URL}" \
+            --token-env RULES_SYNC_TOKEN \
+            --allow-missing-token \
+            --trigger rollback \
+            --version "${TARGET_VERSION}" \
+            --previous-version "${PREV_VERSION}" \
+            --status rolled_back \
+            --manifest rollback-stage/unpacked/manifest.json \
+            --validation-report rollback-stage/validation_report.json \
+            --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TARGET_VERSION}" \
+            --detail "Rolled back stable release from ${PREV_VERSION:-unknown} to ${TARGET_VERSION}: ${ROLLBACK_REASON}"

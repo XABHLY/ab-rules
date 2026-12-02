@@ -1,0 +1,43 @@
+id: reject_lite
+name: 轻量广告与跟踪
+priority: 30
+policy_grouped: REJECT
+policy_lite: REJECT
+policy_v2rayn: block
+mode_scope: both
+description: "仅合并人工选定的广告与跟踪域。allowlist 同时保护其子域。"
+rules:
+  domain:
+    - "pagead2.googlesyndication.com"
+    - "adservice.google.com"
+    - "cpro.baidu.com"
+    - "pos.baidu.com"
+    - "eclick.baidu.com"
+    - "ads.tiktok.com"
+  domain_suffix:
+    - "doubleclick.net"
+    - "googlesyndication.com"
+    - "googleadservices.com"
+    - "tanx.com"
+    - "mmstat.com"
+    - "umeng.com"
+    - "pangolin-sdk-toutiao.com"
+    - "pangle.io"
+    - "taboola.com"
+    - "outbrain.com"
+    - "criteo.com"
+    - "criteo.net"
+    - "scorecardresearch.com"
+    - "hotjar.com"
+    - "hotjar.io"
+    - "quantserve.com"
+    - "adroll.com"
+allowlist:
+  - mp.weixin.qq.com
+  - res.wx.qq.com
+  - alipay.com
+  - alipayobjects.com
+  - open.weixin.qq.com
+  - accounts.google.com
+  - appleid.apple.com
+  - login.microsoftonline.com

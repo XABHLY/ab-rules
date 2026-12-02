@@ -1,0 +1,37 @@
+id: gaming_direct
+name: 游戏大文件与国服
+priority: 65
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "优先于国际游戏分类。共享 CDN 使用精确主机匹配。"
+rules:
+  domain:
+    - "steampipe.akamaized.net"
+    - "st.dl.eccdnx.com"
+    - "st.dl.bscstorage.net"
+    - "xz.pphimalayanrt.com"
+    - "dl.steam.clngaa.com"
+    - "epicgames-download1.akamaized.net"
+    - "fastly-download.epicgames.com"
+    - "download.epicgames.com"
+    - "origin-a.akamaihd.net"
+    - "assets1.xboxlive.com"
+    - "assets2.xboxlive.com"
+    - "dlassets.xboxlive.com"
+    - "gst.prod.dl.playstation.net"
+    - "gs2.ww.prod.dl.playstation.net"
+    - "blzddist1-a.akamaihd.net"
+    - "sr.mihoyo.com"
+  domain_suffix:
+    - "steamcontent.com"
+    - "steamstatic.com"
+    - "wegame.com.cn"
+    - "mihoyo.com"
+    - "hoyoverse.com"
+    - "yuanshen.com"
+    - "kurogames.com"
+    - "game.163.com"
+    - "nie.netease.com"
+    - "sandai.net"

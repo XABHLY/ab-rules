@@ -1,0 +1,52 @@
+id: ai_services
+name: 国际 AI
+priority: 55
+policy_grouped: AI-Stable
+policy_lite: PROXY
+policy_v2rayn: proxy
+mode_scope: both
+description: "手动选择稳定出口，覆盖模型 API、客户端和资源 CDN。"
+rules:
+  domain:
+    - "gemini.google.com"
+    - "aistudio.google.com"
+    - "generativelanguage.googleapis.com"
+    - "ai.google.dev"
+    - "notebooklm.google.com"
+    - "copilot.microsoft.com"
+    - "copilot.github.com"
+    - "api.individual.githubcopilot.com"
+  domain_suffix:
+    - "openai.com"
+    - "chatgpt.com"
+    - "oaistatic.com"
+    - "oaiusercontent.com"
+    - "anthropic.com"
+    - "claude.ai"
+    - "claude.com"
+    - "deepmind.com"
+    - "deepmind.google"
+    - "githubcopilot.com"
+    - "cursor.sh"
+    - "cursor.com"
+    - "cursor-cdn.com"
+    - "perplexity.ai"
+    - "x.ai"
+    - "grok.com"
+    - "groq.com"
+    - "mistral.ai"
+    - "cohere.ai"
+    - "cohere.com"
+    - "poe.com"
+    - "huggingface.co"
+    - "hf.co"
+    - "replicate.com"
+    - "together.ai"
+    - "openrouter.ai"
+    - "midjourney.com"
+    - "suno.com"
+    - "elevenlabs.io"
+    - "windsurf.com"
+    - "codeium.com"
+    - "cerebras.ai"
+    - "fireworks.ai"

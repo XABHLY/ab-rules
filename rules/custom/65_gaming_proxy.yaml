@@ -1,0 +1,41 @@
+id: gaming_proxy
+name: 国际游戏平台
+priority: 70
+policy_grouped: Gaming
+policy_lite: PROXY
+policy_v2rayn: proxy
+mode_scope: both
+description: "国际商店、账号、联机社区和内容平台。"
+rules:
+  domain:
+    - "store.steampowered.com"
+  domain_suffix:
+    - "steampowered.com"
+    - "steamcommunity.com"
+    - "steamgames.com"
+    - "steam-chat.com"
+    - "epicgames.com"
+    - "unrealengine.com"
+    - "playstation.com"
+    - "playstation.net"
+    - "sonyentertainmentnetwork.com"
+    - "xbox.com"
+    - "xboxlive.com"
+    - "nintendo.com"
+    - "nintendo.net"
+    - "nintendo.co.jp"
+    - "discord.com"
+    - "discord.gg"
+    - "discordapp.com"
+    - "discordapp.net"
+    - "battle.net"
+    - "blizzard.com"
+    - "ubisoft.com"
+    - "ea.com"
+    - "riotgames.com"
+    - "nexusmods.com"
+    - "itch.io"
+    - "humblebundle.com"
+    - "gog.com"
+    - "gog-statics.com"
+    - "discordcdn.com"

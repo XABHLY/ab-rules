@@ -1,0 +1,57 @@
+id: gfw_proxy
+name: 黑名单核心海外站点
+priority: 95
+policy_grouped: Proxy-Default
+policy_lite: PROXY
+policy_v2rayn: proxy
+mode_scope: blacklist
+description: "黑名单模式专用。白名单模式的未命中流量由 FINAL 代理。"
+rules:
+  domain:
+    - "onedrive.live.com"
+  domain_suffix:
+    - "google.com"
+    - "googleapis.com"
+    - "gstatic.com"
+    - "googleusercontent.com"
+    - "gmail.com"
+    - "g.co"
+    - "t.me"
+    - "telegram.org"
+    - "telegram.me"
+    - "tdesktop.com"
+    - "telegra.ph"
+    - "twitter.com"
+    - "x.com"
+    - "twimg.com"
+    - "t.co"
+    - "facebook.com"
+    - "fbcdn.net"
+    - "instagram.com"
+    - "whatsapp.com"
+    - "whatsapp.net"
+    - "wikipedia.org"
+    - "wikimedia.org"
+    - "reddit.com"
+    - "redd.it"
+    - "redditstatic.com"
+    - "medium.com"
+    - "substack.com"
+    - "notion.so"
+    - "notion.site"
+    - "figma.com"
+    - "canva.com"
+    - "dropbox.com"
+    - "archive.ph"
+    - "v2ex.com"
+    - "pixiv.net"
+    - "pximg.net"
+    - "fanbox.cc"
+    - "dlsite.com"
+    - "booth.pm"
+    - "vndb.org"
+    - "steamdb.info"
+    - "apple.com"
+    - "microsoft.com"
+    - "microsoftonline.com"
+    - "bing.com"

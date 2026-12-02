@@ -1,0 +1,51 @@
+id: streaming_global
+name: 国际流媒体
+priority: 80
+policy_grouped: Streaming
+policy_lite: PROXY
+policy_v2rayn: proxy
+mode_scope: both
+description: "海外视频、音频和直播平台及边缘域。"
+rules:
+  domain_suffix:
+    - "youtube.com"
+    - "youtu.be"
+    - "googlevideo.com"
+    - "ytimg.com"
+    - "ggpht.com"
+    - "netflix.com"
+    - "netflix.net"
+    - "nflxvideo.net"
+    - "nflximg.net"
+    - "nflxso.net"
+    - "nflxext.com"
+    - "disneyplus.com"
+    - "disney-plus.net"
+    - "bamgrid.com"
+    - "dssott.com"
+    - "spotify.com"
+    - "scdn.co"
+    - "spotifycdn.com"
+    - "tiktok.com"
+    - "tiktokv.com"
+    - "tiktokcdn.com"
+    - "twitch.tv"
+    - "ttvnw.net"
+    - "jtvnw.net"
+    - "hbo.com"
+    - "max.com"
+    - "hbomax.com"
+    - "primevideo.com"
+    - "pv-cdn.net"
+    - "aiv-cdn.net"
+    - "hulu.com"
+    - "crunchyroll.com"
+    - "nicovideo.jp"
+    - "nimg.jp"
+    - "abema.tv"
+    - "bahamut.com.tw"
+    - "gamer.com.tw"
+    - "dmm.com"
+    - "dmm.co.jp"
+    - "vimeo.com"
+    - "soundcloud.com"

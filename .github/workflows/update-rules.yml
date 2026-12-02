@@ -1,0 +1,201 @@
+name: Auto-Update Rules · Validate & Atomic Release
+
+on:
+  schedule:
+    # Daily at 20:00 UTC (04:00 Asia/Shanghai)
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+    inputs:
+      fetch_upstream:
+        description: "Fetch upstream open-source rule feeds (true) or build from offline snapshot (false)"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ab-rules-release
+  cancel-in-progress: false
+
+jobs:
+  update-and-release:
+    name: Fetch, Compile, Gate-Check & Publish Stable
+    runs-on: ubuntu-latest
+    env:
+      SINGBOX_VERSION: "1.14.6"
+      BASE_URL: ${{ vars.RULES_PUBLIC_LIST_BASE_URL || 'https://ab.080618.xyz/rules/dist/shadowrocket/lists' }}
+      NEXUS_CI_REPORT_URL: ${{ vars.NEXUS_CI_REPORT_URL || '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Install sing-box ${{ env.SINGBOX_VERSION }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
+            -o /tmp/sing-box.tar.gz
+          tar -xzf /tmp/sing-box.tar.gz -C /tmp
+          install -m 0755 "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box
+          sing-box version
+
+      - name: Prepare version metadata & previous stable baseline
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="v$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
+          START_MS="$(date +%s%3N)"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "start_ms=${START_MS}" >> "$GITHUB_OUTPUT"
+          mkdir -p .ab-rules-baseline
+          if gh release download stable -p manifest.json -D .ab-rules-baseline 2>/dev/null; then
+            PREV_VER="$(python -c 'import json; print(json.load(open(".ab-rules-baseline/manifest.json"))["version"])')"
+            echo "baseline_path=.ab-rules-baseline/manifest.json" >> "$GITHUB_OUTPUT"
+            echo "previous_version=${PREV_VER}" >> "$GITHUB_OUTPUT"
+            echo "Loaded previous stable baseline: ${PREV_VER}"
+          else
+            echo "baseline_path=" >> "$GITHUB_OUTPUT"
+            echo "previous_version=" >> "$GITHUB_OUTPUT"
+            echo "No previous stable release found; skipping drop baseline comparison."
+          fi
+
+      - name: Build & Five-Gate Validate
+        id: build_gate
+        env:
+          FETCH_UPSTREAM: ${{ inputs.fetch_upstream || 'true' }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          BASELINE_PATH: ${{ steps.meta.outputs.baseline_path }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          BUILD_ARGS=(--version "${VERSION}" --base-url "${BASE_URL}" --singbox-bin /usr/local/bin/sing-box)
+          if [[ "${FETCH_UPSTREAM}" == "true" ]]; then
+            BUILD_ARGS+=(--fetch-upstream)
+          fi
+          python -m ab_rules build "${BUILD_ARGS[@]}"
+
+          VAL_ARGS=(--dist-dir dist --goldens tests/golden_cases.yaml --singbox-bin /usr/local/bin/sing-box --report-out .ab-rules-audit/validation_report.json)
+          if [[ -n "${BASELINE_PATH}" && -f "${BASELINE_PATH}" ]]; then
+            VAL_ARGS+=(--baseline-manifest "${BASELINE_PATH}")
+          fi
+          python -m ab_rules validate "${VAL_ARGS[@]}"
+          pytest -q tests
+
+      - name: Package verified release bundle
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          tar -czf release-assets/ab-rules-dist.tar.gz -C dist .
+          cp dist/manifest.json release-assets/manifest.json
+          cp dist/SHA256SUMS.txt release-assets/SHA256SUMS.txt
+          cp dist/conflict_audit.json release-assets/conflict_audit.json
+          cp dist/build_report.json release-assets/build_report.json
+          cp dist/shadowrocket/ab-rules-sr-grouped-whitelist.conf release-assets/
+          cp dist/shadowrocket/ab-rules-sr-lite-whitelist.conf release-assets/
+          cp dist/shadowrocket/ab-rules-sr-grouped-blacklist.conf release-assets/
+          cp dist/shadowrocket/ab-rules-sr-lite-blacklist.conf release-assets/
+          cp dist/v2rayn/xray/ab-rules-v2rayn-whitelist.json release-assets/
+          cp dist/v2rayn/xray/ab-rules-v2rayn-blacklist.json release-assets/
+          cp dist/v2rayn/xray/ab-rules-v2rayn-multi-egress.json release-assets/
+          cp dist/v2rayn/xray/ab-rules-xray-dns.json release-assets/
+          cp dist/v2rayn/sing-box/v2rayn-singbox-ruleset-manifest.json release-assets/
+          cp dist/v2rayn/sing-box/ab-rules-singbox-1.14-whitelist.json release-assets/
+          cp dist/v2rayn/sing-box/ab-rules-singbox-1.14-blacklist.json release-assets/
+          cp dist/shadowrocket/lists/*.list release-assets/
+
+      - name: Publish immutable versioned Release & atomically update stable pointer
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "${VERSION}" release-assets/* \
+            --title "AB-Rules ${VERSION}" \
+            --notes "Automated five-gate verified release (Shadowrocket + v2rayN Xray + sing-box 1.14 .srs)."
+
+          if gh release view stable >/dev/null 2>&1; then
+            gh release upload stable release-assets/* --clobber
+            gh release edit stable --title "AB-Rules Stable (${VERSION})" \
+              --notes "Latest five-gate verified stable release: ${VERSION}"
+          else
+            gh release create stable release-assets/* \
+              --title "AB-Rules Stable (${VERSION})" \
+              --notes "Latest five-gate verified stable release: ${VERSION}"
+          fi
+
+      - name: Report SUCCESS to AB Nexus
+        if: success() && env.NEXUS_CI_REPORT_URL != ''
+        env:
+          RULES_SYNC_TOKEN: ${{ secrets.RULES_SYNC_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PREV_VERSION: ${{ steps.meta.outputs.previous_version }}
+          START_MS: ${{ steps.meta.outputs.start_ms }}
+        run: |
+          set -euo pipefail
+          END_MS="$(date +%s%3N)"
+          DUR=$(( END_MS > START_MS ? END_MS - START_MS : 0 ))
+          python -m ab_rules report-nexus \
+            --url "${NEXUS_CI_REPORT_URL}" \
+            --token-env RULES_SYNC_TOKEN \
+            --allow-missing-token \
+            --trigger github_actions \
+            --version "${VERSION}" \
+            --previous-version "${PREV_VERSION}" \
+            --status succeeded \
+            --manifest dist/manifest.json \
+            --validation-report .ab-rules-audit/validation_report.json \
+            --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${VERSION}" \
+            --duration-ms "${DUR}" \
+            --detail "Automated build passed all five gates and updated stable release."
+
+      - name: Upload failure audit bundle (stable release untouched)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-update-audit-${{ github.run_number }}
+          path: .ab-rules-audit/
+          retention-days: 30
+
+      - name: Report FAILURE / Circuit-Breaker Abort to AB Nexus (P1_HIGH)
+        if: failure() && env.NEXUS_CI_REPORT_URL != ''
+        env:
+          RULES_SYNC_TOKEN: ${{ secrets.RULES_SYNC_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PREV_VERSION: ${{ steps.meta.outputs.previous_version }}
+          START_MS: ${{ steps.meta.outputs.start_ms }}
+        run: |
+          set -euo pipefail
+          END_MS="$(date +%s%3N)"
+          DUR=$(( END_MS > START_MS ? END_MS - START_MS : 0 ))
+          python -m ab_rules report-nexus \
+            --url "${NEXUS_CI_REPORT_URL}" \
+            --token-env RULES_SYNC_TOKEN \
+            --allow-missing-token \
+            --trigger github_actions \
+            --version "${VERSION}" \
+            --previous-version "${PREV_VERSION}" \
+            --status failed \
+            --manifest dist/manifest.json \
+            --validation-report .ab-rules-audit/validation_report.json \
+            --duration-ms "${DUR}" \
+            --detail "Release aborted by quality gates or circuit breaker; previous stable release preserved (${PREV_VERSION:-none})."

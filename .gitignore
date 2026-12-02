@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest-tmp/
+*.egg-info/
+.venv/
+.cache/
+build/
+dist/
+.ab-rules-*/
+release/
+baseline/
+*.tar.gz
+HANDOFF.md

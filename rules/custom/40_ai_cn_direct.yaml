@@ -1,0 +1,31 @@
+id: ai_cn_direct
+name: 国内 AI 直连
+priority: 50
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "优先匹配国内 AI 域，保持国内服务访问路径。"
+rules:
+  domain:
+    - "tongyi.aliyun.com"
+    - "dashscope.aliyuncs.com"
+    - "yiyan.baidu.com"
+    - "kimi.moonshot.cn"
+    - "api.deepseek.com"
+  domain_suffix:
+    - "deepseek.com"
+    - "moonshot.cn"
+    - "kimi.ai"
+    - "bigmodel.cn"
+    - "chatglm.cn"
+    - "zhipuai.cn"
+    - "doubao.com"
+    - "volces.com"
+    - "baichuan-ai.com"
+    - "minimax.chat"
+    - "minimaxi.com"
+    - "siliconflow.cn"
+    - "modelscope.cn"
+    - "qwenlm.ai"
+    - "qwen.ai"

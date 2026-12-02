@@ -1,0 +1,33 @@
+id: finance_global
+name: 海外支付与金融
+priority: 45
+policy_grouped: Finance-Stable
+policy_lite: PROXY
+policy_v2rayn: proxy
+mode_scope: both
+description: "使用手动稳定出口，禁用 url-test 和自动频繁切换，以减少账户风控。"
+rules:
+  domain_suffix:
+    - "paypal.com"
+    - "paypalobjects.com"
+    - "stripe.com"
+    - "stripe.network"
+    - "wise.com"
+    - "transferwise.com"
+    - "revolut.com"
+    - "payoneer.com"
+    - "hsbc.com"
+    - "citibank.com"
+    - "chase.com"
+    - "bankofamerica.com"
+    - "americanexpress.com"
+    - "visa.com"
+    - "mastercard.com"
+    - "interactivebrokers.com"
+    - "schwab.com"
+    - "fidelity.com"
+    - "coinbase.com"
+    - "binance.com"
+    - "okx.com"
+    - "kraken.com"
+    - "tradingview.com"

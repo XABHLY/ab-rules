@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f6ee">
+  <link rel="icon" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/css/common.css?v=20261014-full-1">
+  <link rel="stylesheet" href="/assets/css/page.css?v=20261014-full-1">
+  <link rel="stylesheet" href="/assets/css/site-theme.css?v=20261014-full-1">
+  <link rel="stylesheet" href="/assets/css/visitor.css?v=20261014-full-1">
+  <link rel="stylesheet" href="/assets/css/rules.css?v=20261201-1">
+  <script src="/assets/js/sanctuary-theme.js?v=20261014-full-1"></script>
+  <script defer src="/assets/js/site-theme.js?v=20261014-full-1"></script>
+  <script defer src="/assets/js/site-analytics.js?v=finish-20261015-1"></script>
+  <script defer src="/assets/js/rules.js?v=20261201-1"></script>
+  <!-- SEO: generated -->
+  <title>AB-Rules 智能分流规则 · AB&#x27;s Space</title>
+  <meta name="description" content="AB-Rules 是面向 Shadowrocket 与 v2rayN（Xray / sing-box 1.14）的精细化网络分流规则项目：覆盖 AI、开发工具、金融支付、游戏、流媒体、校园网与 Tailscale，提供防泄漏 DNS 与自动回滚 CI。">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://ab.080618.xyz/rules/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AB&#x27;s Space">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="AB-Rules 智能分流规则 · AB&#x27;s Space">
+  <meta property="og:description" content="面向 Shadowrocket 与 v2rayN 的精细化网络分流、稳定出口、防泄漏 DNS 与自动门禁构建。">
+  <meta property="og:url" content="https://ab.080618.xyz/rules/">
+  <!-- /SEO -->
+</head>
+<body>
+  <div class="container">
+    <a class="skip-link" href="#main">跳到分流规则正文</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-emblem">✿</span> AB'S SPACE</a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/articles/">文章</a>
+        <a href="/shrine/">手帖</a>
+        <a href="/play/">游乐</a>
+        <a href="/tools/">工具</a>
+        <a href="/rules/" aria-current="page">规则</a>
+        <a href="/updates.html">动态</a>
+        <a href="/guestbook.html">留言</a>
+      </nav>
+      <label class="theme-picker">
+        <span>外观</span>
+        <select id="theme-choice" aria-label="网站外观">
+          <option value="auto">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
+    </header>
+
+    <main id="main">
+      <header class="page-heading">
+        <span class="page-kicker">✿ AB-RULES · SMART ROUTING</span>
+        <h1>AB-Rules 智能分流</h1>
+        <p class="sub">
+          择优融合 blackmatrix7、Loyalsoldier、SagerNet 与 Perfect-Rules 理念，经过去重、冲突审计与五重门禁校验。<br>
+          为 <strong>Shadowrocket</strong> 与 <strong>v2rayN（Xray / sing-box 1.14）</strong> 提供开箱即用的精细化分流与防泄漏 DNS 配置。
+        </p>
+        <div class="rules-hero-meta" aria-label="当前构建状态">
+          <span class="rules-chip rules-chip--ok">版本 <strong id="meta-version">检测中…</strong></span>
+          <span class="rules-chip">规模 <strong id="meta-count">16 类精细规则</strong></span>
+          <span class="rules-chip">分发源 <strong id="meta-source">镜像探测中</strong></span>
+          <span class="rules-chip">核心校验 <strong id="meta-singbox">sing-box 1.14 ✓</strong></span>
+        </div>
+      </header>
+
+      <div class="rules-stack">
+        <section class="rules-panel" aria-labelledby="download-heading">
+          <h2 id="download-heading">直接导入与下载</h2>
+          <p class="rules-lead">
+            切换下方客户端与兜底模式，复制链接直接导入，或下载本地文件。全部公开文件均<strong>不含任何代理节点、订阅链接或个人内网信息</strong>。
+          </p>
+
+          <div class="rules-toolbar">
+            <div class="rules-tabs" role="tablist" aria-label="客户端选择">
+              <button type="button" class="rules-tab" role="tab" aria-selected="true" data-rules-tab="shadowrocket">Shadowrocket</button>
+              <button type="button" class="rules-tab" role="tab" aria-selected="false" data-rules-tab="v2rayn_xray">v2rayN · Xray</button>
+              <button type="button" class="rules-tab" role="tab" aria-selected="false" data-rules-tab="v2rayn_singbox">v2rayN · sing-box 1.14</button>
+              <button type="button" class="rules-tab" role="tab" aria-selected="false" data-rules-tab="lists">模块化 RULE-SET</button>
+            </div>
+            <div class="rules-mode-toggle" role="group" aria-label="默认兜底策略">
+              <button type="button" class="rules-mode-btn" aria-pressed="true" data-rules-mode="whitelist">白名单优先（推荐）</button>
+              <button type="button" class="rules-mode-btn" aria-pressed="false" data-rules-mode="blacklist">黑名单兜底直连</button>
+            </div>
+          </div>
+
+          <div id="rules-cards" class="rules-cards" aria-live="polite"></div>
+        </section>
+
+        <section class="rules-panel" aria-labelledby="matrix-heading">
+          <h2 id="matrix-heading">10 级精细分流与稳定出口矩阵</h2>
+          <p class="rules-lead">
+            编译引擎执行同组父子域名去重与跨策略例外保护，确保“游戏下载 CDN 直连”、“国内大模型直连”与“AI / 海外金融固定出口”互不冲突。
+          </p>
+          <div class="rules-table-wrap">
+            <table class="rules-table">
+              <thead>
+                <tr>
+                  <th>优先级</th>
+                  <th>场景分类</th>
+                  <th>默认策略</th>
+                  <th>防风控与稳定性要点</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="rules-mono">01 · LAN / Tailscale</td>
+                  <td>局域网与 Tailscale 内网</td>
+                  <td class="rules-mono">DIRECT</td>
+                  <td><span class="rules-mono">100.64.0.0/10</span>、<span class="rules-mono">*.ts.net</span> 强制 Real-IP 与 TUN 旁路；控制面与 DERP 支持按需切代理。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">02 · Campus</td>
+                  <td>通用校园网与学术库</td>
+                  <td class="rules-mono">DIRECT</td>
+                  <td><span class="rules-mono">*.edu.cn</span>、知网/万方/高校镜像站走系统 DNS；本校精确域名留在私有控制面叠加。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">03 · Reject-Lite</td>
+                  <td>轻量防误杀广告拦截</td>
+                  <td class="rules-mono">REJECT</td>
+                  <td>内置微信、支付宝、银行与常见 SSO 登录白名单保护，拒绝激进误杀。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">04 · Finance</td>
+                  <td>国内金融 vs 海外金融</td>
+                  <td class="rules-mono">DIRECT / Finance-Stable</td>
+                  <td>支付宝/微信/国内银行直连；PayPal/Stripe/Wise 归固定单选出口，严禁自动切 IP。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">05 · AI</td>
+                  <td>国际 AI vs 国内大模型</td>
+                  <td class="rules-mono">AI-Stable / DIRECT</td>
+                  <td>OpenAI/Claude/Gemini/Copilot/Cursor 锁固定纯净出口；DeepSeek/Kimi/通义直连不绕路。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">06 · DevTools</td>
+                  <td>开发工具与云平台</td>
+                  <td class="rules-mono">DevTools</td>
+                  <td>GitHub、npm、PyPI、Docker、Cloudflare、Vercel、AWS/GCP 等独立加速。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">07 · Gaming</td>
+                  <td>游戏商店 vs 下载 CDN</td>
+                  <td class="rules-mono">Gaming / DIRECT</td>
+                  <td>Steam/Epic/PSN/Xbox 商店登录走代理，大文件下载 CDN 与国服联机优先直连省流量。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">08 · Streaming</td>
+                  <td>国际与国内流媒体</td>
+                  <td class="rules-mono">Streaming / DIRECT</td>
+                  <td>YouTube/Netflix/Disney+/Spotify 独立出口，与 AI 防风控隔离；B站/网易云直连。</td>
+                </tr>
+                <tr>
+                  <td class="rules-mono">09 · CN &amp; FINAL</td>
+                  <td>中国大陆与兜底策略</td>
+                  <td class="rules-mono">DIRECT → PROXY</td>
+                  <td>所有 IP/GeoIP 默认附加 <span class="rules-mono">no-resolve</span>；白名单兜底代理，亦提供黑名单变体。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="rules-panel" aria-labelledby="guide-heading">
+          <h2 id="guide-heading">快速上手指南</h2>
+          <p class="rules-lead">无需手写繁琐规则，按客户端步骤 1 分钟完成导入。</p>
+          <div class="rules-steps">
+            <div class="rules-step">
+              <h3>Shadowrocket (iOS)</h3>
+              <ol>
+                <li>在上方切到 <strong>Shadowrocket</strong>，复制「多策略组稳定出口版」链接。</li>
+                <li>打开 Shadowrocket → 底部「配置」→ 右上角 <strong>+</strong> → 粘贴链接下载。</li>
+                <li>点击刚下载的配置文件 → 选择「使用配置」。</li>
+                <li>在策略组中为 <strong>AI-Stable</strong> 与 <strong>Finance-Stable</strong> 手动锁定固定纯净节点，开启连接即可。</li>
+              </ol>
+            </div>
+            <div class="rules-step">
+              <h3>v2rayN (Windows · Xray / sing-box 1.14)</h3>
+              <ol>
+                <li><strong>Xray 核心</strong>：复制「v2rayN 原生路由集 JSON」，打开 v2rayN → 设置 → 路由设置 → 新增/导入规则 → 从剪贴板或 URL 导入并启用。</li>
+                <li><strong>防泄漏 DNS</strong>：在 v2rayN → 设置 → DNS 设置，按需参考「Xray 防泄漏分流 DNS 模板」配置国内/海外加密 DNS。</li>
+                <li><strong>sing-box 1.14 核心</strong>：导入「自定义 sing-box rule-set 清单」或下载编译好的二进制 <span class="rules-mono">.srs</span> 规则集放入 <span class="rules-mono">bin/srss/</span>。</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <section class="rules-panel" aria-labelledby="faq-heading">
+          <h2 id="faq-heading">DNS 防泄漏、校园网与隐私说明</h2>
+          <div class="rules-faq">
+            <details open>
+              <summary>为什么校园网认证页或 Tailscale 内网不会失联？</summary>
+              <p>
+                AB-Rules 将 <span class="rules-mono">100.64.0.0/10</span>、RFC1918 私有网段、<span class="rules-mono">*.ts.net</span> 与 <span class="rules-mono">*.edu.cn</span> 全部写入 <span class="rules-mono">skip-proxy</span>、<span class="rules-mono">tun-excluded-routes</span> 与 <span class="rules-mono">always-real-ip</span>，避免 FakeIP 劫持与海外 DNS 解析失败。
+              </p>
+            </details>
+            <details>
+              <summary>规则如何保证每日更新不会“更新炸掉”？</summary>
+              <p>
+                GitHub Actions 每日定时构建并通过五重质量门禁（语法校验、规则条目骤降 &gt;30% 熔断、跨组冲突检测、35+ 黄金域名回归测试与真实 <span class="rules-mono">sing-box</span> 编译校验）。任一门禁失败都会自动中止发布并保持上一健康 <span class="rules-mono">stable</span> 版本不变，同时支持一键回滚。
+              </p>
+            </details>
+            <details>
+              <summary>这里包含代理节点或个人隐私域名吗？</summary>
+              <p>
+                <strong>绝对不包含。</strong>AB Space 仅托管完全公开的通用分流规则与文档；个人本校精准域名、自定义覆写规则、版本回滚与告警通知均隔离在私有控制面 AB 数字空间（<span class="rules-mono">/nexus/</span>）中，系统从模型层拒绝任何节点凭据入库。
+              </p>
+            </details>
+          </div>
+          <div class="rules-notice" style="margin-top: 16px;">
+            <strong>生态联动说明：</strong>公开下载页属于 AB Space（对外只读）；版本回滚、私有校园网叠加与只读诊断由站长在 <a href="https://ab.080618.xyz/nexus/" rel="noopener noreferrer">AB 数字空间（/nexus/）</a> 统一管理。
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>AB's Space · AB-Rules 智能分流规则</span>
+      <a href="/">回到首页 ↑</a>
+      <a href="/tools/">工具箱</a>
+      <a href="/admin/">站长入口</a>
+    </footer>
+  </div>
+</body>
+</html>

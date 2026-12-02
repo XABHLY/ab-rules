@@ -1,0 +1,36 @@
+id: streaming_cn
+name: 国内流媒体
+priority: 75
+policy_grouped: DIRECT
+policy_lite: DIRECT
+policy_v2rayn: direct
+mode_scope: both
+description: "覆盖主流国内影音站点、直播和相关 CDN。"
+rules:
+  domain:
+    - "music.163.com"
+    - "y.qq.com"
+    - "qqmusic.qq.com"
+    - "v.qq.com"
+  domain_suffix:
+    - "bilibili.com"
+    - "bilivideo.com"
+    - "bilivideo.cn"
+    - "hdslb.com"
+    - "biliapi.net"
+    - "music.126.net"
+    - "iqiyi.com"
+    - "qiyipic.com"
+    - "youku.com"
+    - "mgtv.com"
+    - "douyu.com"
+    - "huya.com"
+    - "douyin.com"
+    - "kuaishou.com"
+    - "xiaohongshu.com"
+    - "acfun.cn"
+    - "kugou.com"
+    - "kuwo.cn"
+    - "douyucdn.cn"
+    - "ksapisrv.com"
+    - "biliapi.com"

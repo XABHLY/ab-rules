@@ -1,0 +1,73 @@
+name: CI · Build & Five-Gate Validate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-validate:
+    name: Pytest + Offline Build + sing-box 1.14 Five-Gate Validation
+    runs-on: ubuntu-latest
+    env:
+      SINGBOX_VERSION: "1.14.6"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Install sing-box ${{ env.SINGBOX_VERSION }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
+            -o /tmp/sing-box.tar.gz
+          tar -xzf /tmp/sing-box.tar.gz -C /tmp
+          install -m 0755 "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box
+          sing-box version
+
+      - name: Run unit, dedup, conflict, security, and binary tests
+        run: pytest -v tests
+
+      - name: Build deterministic offline artifacts with real .srs compilation
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          python -m ab_rules build \
+            --version "ci-${GITHUB_SHA:0:8}" \
+            --singbox-bin /usr/local/bin/sing-box
+
+      - name: Execute five-gate release validator
+        run: |
+          python -m ab_rules validate \
+            --dist-dir dist \
+            --goldens tests/golden_cases.yaml \
+            --baseline-manifest dist/manifest.json \
+            --singbox-bin /usr/local/bin/sing-box \
+            --report-out .ab-rules-audit/validation_report.json
+
+      - name: Upload audit artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-audit-failure
+          path: .ab-rules-audit/
+          retention-days: 14
