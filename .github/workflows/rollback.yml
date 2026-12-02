@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_version:
-        description: "Historical verified release tag to restore to stable (e.g. v2026.12.01-12)"
+        description: "Historical verified release tag to restore to stable (e.g. v2026.12.02-2)"
         required: true
         type: string
       reason:
@@ -14,24 +14,29 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ab-rules-release
   cancel-in-progress: false
 
 jobs:
-  rollback:
-    name: Verify & Restore Historical Release to Stable
+  verify:
+    name: Download, Safely Unpack & Five-Gate Verify Target Release (Read-Only)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      previous_version: ${{ steps.restore.outputs.previous_version }}
     env:
       TARGET_VERSION: ${{ inputs.target_version }}
-      ROLLBACK_REASON: ${{ inputs.reason }}
-      NEXUS_CI_REPORT_URL: ${{ vars.NEXUS_CI_REPORT_URL || '' }}
       SINGBOX_VERSION: "1.14.6"
+      SINGBOX_SHA256: "273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Validate rollback target tag
         run: |
@@ -41,13 +46,13 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Python 3.12 & sing-box
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install package and sing-box
+      - name: Install package and verified sing-box
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
@@ -55,30 +60,105 @@ jobs:
           curl -fsSL --proto '=https' --tlsv1.2 \
             "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
             -o /tmp/sing-box.tar.gz
+          echo "${SINGBOX_SHA256}  /tmp/sing-box.tar.gz" | sha256sum -c -
           tar -xzf /tmp/sing-box.tar.gz -C /tmp
           install -m 0755 "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box
+          rm -rf /tmp/sing-box.tar.gz "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64"
 
-      - name: Download, verify SHA-256 and validate target release
+      - name: Download archive only, safely unpack, verify SHA-256 & re-package verified assets
         id: restore
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p rollback-stage/assets rollback-stage/unpacked
-          if gh release download stable -p manifest.json -D rollback-stage 2>/dev/null; then
+          mkdir -p rollback-stage/in rollback-stage/unpacked rollback-stage/repacked
+          if gh release view stable >/dev/null 2>&1; then
+            gh release download stable -p manifest.json -D rollback-stage
             PREV_VER="$(python -c 'import json; print(json.load(open("rollback-stage/manifest.json"))["version"])')"
             echo "previous_version=${PREV_VER}" >> "$GITHUB_OUTPUT"
           else
             echo "previous_version=" >> "$GITHUB_OUTPUT"
           fi
 
-          gh release download "${TARGET_VERSION}" -D rollback-stage/assets
-          if tar -tzf rollback-stage/assets/ab-rules-dist.tar.gz | grep -Eq '(^/|^\.\./|/\.\./)'; then
-            echo "ERROR: Unsafe tar path detected." >&2
-            exit 1
-          fi
-          tar -xzf rollback-stage/assets/ab-rules-dist.tar.gz -C rollback-stage/unpacked
-          (cd rollback-stage/unpacked && sha256sum -c SHA256SUMS.txt)
+          # Download ONLY the archive and standalone SHA256SUMS.txt; never blindly re-upload loose historical assets.
+          gh release download "${TARGET_VERSION}" -p ab-rules-dist.tar.gz -p SHA256SUMS.txt -D rollback-stage/in
+
+          python - <<'PY'
+          import hashlib, json, os, posixpath, tarfile
+          from pathlib import Path
+
+          archive = Path("rollback-stage/in/ab-rules-dist.tar.gz")
+          sums_file = Path("rollback-stage/in/SHA256SUMS.txt")
+          unpacked = Path("rollback-stage/unpacked").resolve()
+          target_version = os.environ["TARGET_VERSION"]
+
+          MAX_MEMBERS = 256
+          MAX_TOTAL_BYTES = 64 * 1024 * 1024
+          ALLOWED_EXTS = {".json", ".conf", ".list", ".srs", ".txt", ".md"}
+
+          seen = set()
+          total_bytes = 0
+          extracted_files = set()
+
+          with tarfile.open(archive, "r:gz") as tf:
+              members = tf.getmembers()
+              if len(members) > MAX_MEMBERS:
+                  raise SystemExit("ERROR: Too many archive members")
+              for m in members:
+                  if m.issym() or m.islnk() or m.isdev() or m.isfifo():
+                      raise SystemExit(f"ERROR: Disallowed non-regular tar member: {m.name}")
+                  if not (m.isfile() or m.isdir()):
+                      raise SystemExit(f"ERROR: Unsupported tar member type: {m.name}")
+                  raw = m.name.replace("\\", "/")
+                  if raw.startswith("/") or ".." in raw.split("/"):
+                      raise SystemExit(f"ERROR: Unsafe path in archive: {m.name}")
+                  norm = posixpath.normpath(raw)
+                  if norm == ".":
+                      continue
+                  if norm.startswith("/") or norm == ".." or norm.startswith("../"):
+                      raise SystemExit(f"ERROR: Normalized path escapes root: {m.name}")
+                  if norm in seen:
+                      raise SystemExit(f"ERROR: Duplicate member path: {norm}")
+                  seen.add(norm)
+                  dest = (unpacked / norm).resolve()
+                  if not dest.is_relative_to(unpacked):
+                      raise SystemExit(f"ERROR: Destination escapes root: {norm}")
+                  if m.isdir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      if Path(norm).suffix.lower() not in ALLOWED_EXTS:
+                          raise SystemExit(f"ERROR: Disallowed file extension in archive: {norm}")
+                      total_bytes += m.size
+                      if total_bytes > MAX_TOTAL_BYTES:
+                          raise SystemExit("ERROR: Unpacked archive exceeds 64 MiB limit")
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      with tf.extractfile(m) as src, dest.open("wb") as dst:
+                          dst.write(src.read())
+                      extracted_files.add(norm)
+
+          # Verify standalone SHA256SUMS.txt matches EVERY extracted file (excluding SHA256SUMS.txt itself)
+          expected = {}
+          for line in sums_file.read_text(encoding="utf-8").splitlines():
+              if not line.strip():
+                  continue
+              digest, rel = line.split("  ", 1)
+              if rel.startswith("/") or ".." in rel.split("/"):
+                  raise SystemExit(f"ERROR: Unsafe path in SHA256SUMS.txt: {rel}")
+              expected[rel] = digest
+
+          actual_files = extracted_files - {"SHA256SUMS.txt"}
+          if set(expected.keys()) != actual_files:
+              raise SystemExit("ERROR: SHA256SUMS.txt file list does not match archive contents 1:1")
+          for rel, digest in expected.items():
+              got = hashlib.sha256((unpacked / rel).read_bytes()).hexdigest()
+              if got != digest:
+                  raise SystemExit(f"ERROR: SHA-256 mismatch for {rel}")
+
+          manifest = json.loads((unpacked / "manifest.json").read_text(encoding="utf-8"))
+          if manifest.get("version") != target_version:
+              raise SystemExit(f"ERROR: manifest version {manifest.get('version')!r} != target {target_version!r}")
+          print(f"Verified {len(expected)} files for {target_version} cleanly.")
+          PY
 
           python -m ab_rules validate \
             --dist-dir rollback-stage/unpacked \
@@ -86,18 +166,81 @@ jobs:
             --singbox-bin /usr/local/bin/sing-box \
             --report-out rollback-stage/validation_report.json
 
-      - name: Atomically switch stable release to verified target
+          # Re-package all release assets exclusively from the verified unpacked directory
+          cp rollback-stage/in/ab-rules-dist.tar.gz rollback-stage/repacked/ab-rules-dist.tar.gz
+          cp rollback-stage/unpacked/manifest.json rollback-stage/repacked/manifest.json
+          cp rollback-stage/unpacked/SHA256SUMS.txt rollback-stage/repacked/SHA256SUMS.txt
+          cp rollback-stage/unpacked/conflict_audit.json rollback-stage/repacked/conflict_audit.json
+          cp rollback-stage/unpacked/build_report.json rollback-stage/repacked/build_report.json
+          cp rollback-stage/unpacked/shadowrocket/ab-rules-sr-grouped-whitelist.conf rollback-stage/repacked/
+          cp rollback-stage/unpacked/shadowrocket/ab-rules-sr-lite-whitelist.conf rollback-stage/repacked/
+          cp rollback-stage/unpacked/shadowrocket/ab-rules-sr-grouped-blacklist.conf rollback-stage/repacked/
+          cp rollback-stage/unpacked/shadowrocket/ab-rules-sr-lite-blacklist.conf rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/xray/ab-rules-v2rayn-whitelist.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/xray/ab-rules-v2rayn-blacklist.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/xray/ab-rules-v2rayn-multi-egress.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/xray/ab-rules-xray-dns.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/sing-box/v2rayn-singbox-ruleset-manifest.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/sing-box/ab-rules-singbox-1.14-whitelist.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/v2rayn/sing-box/ab-rules-singbox-1.14-blacklist.json rollback-stage/repacked/
+          cp rollback-stage/unpacked/shadowrocket/lists/*.list rollback-stage/repacked/
+          cp rollback-stage/validation_report.json rollback-stage/repacked/.validation_report.json
+
+      - name: Upload verified rollback assets
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-rollback-${{ github.run_number }}
+          path: rollback-stage/repacked/
+          include-hidden-files: true
+          retention-days: 3
+
+  switch-stable:
+    name: Switch Stable Release to Verified Target
+    needs: verify
+    if: success()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TARGET_VERSION: ${{ inputs.target_version }}
+      ROLLBACK_REASON: ${{ inputs.reason }}
+      PREV_VERSION: ${{ needs.verify.outputs.previous_version }}
+      NEXUS_CI_REPORT_URL: ${{ vars.NEXUS_CI_REPORT_URL || '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install package
+        run: python -m pip install --no-deps . && python -m pip install PyYAML httpx
+
+      - name: Download verified rollback bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: verified-rollback-${{ github.run_number }}
+          path: rollback-assets
+
+      - name: Update stable release from verified re-packaged assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          mv rollback-assets/.validation_report.json /tmp/validation_report.json
           if gh release view stable >/dev/null 2>&1; then
-            gh release upload stable rollback-stage/assets/* --clobber
+            gh release upload stable rollback-assets/* --clobber
             gh release edit stable \
               --title "AB-Rules Stable (Rolled back to ${TARGET_VERSION})" \
               --notes "Rolled back to verified release ${TARGET_VERSION}. Reason: ${ROLLBACK_REASON}"
           else
-            gh release create stable rollback-stage/assets/* \
+            gh release create stable rollback-assets/* \
               --title "AB-Rules Stable (Rolled back to ${TARGET_VERSION})" \
               --notes "Rolled back to verified release ${TARGET_VERSION}. Reason: ${ROLLBACK_REASON}"
           fi
@@ -106,7 +249,6 @@ jobs:
         if: env.NEXUS_CI_REPORT_URL != ''
         env:
           RULES_SYNC_TOKEN: ${{ secrets.RULES_SYNC_TOKEN }}
-          PREV_VERSION: ${{ steps.restore.outputs.previous_version }}
         run: |
           set -euo pipefail
           python -m ab_rules report-nexus \
@@ -117,7 +259,7 @@ jobs:
             --version "${TARGET_VERSION}" \
             --previous-version "${PREV_VERSION}" \
             --status rolled_back \
-            --manifest rollback-stage/unpacked/manifest.json \
-            --validation-report rollback-stage/validation_report.json \
+            --manifest rollback-assets/manifest.json \
+            --validation-report /tmp/validation_report.json \
             --release-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TARGET_VERSION}" \
             --detail "Rolled back stable release from ${PREV_VERSION:-unknown} to ${TARGET_VERSION}: ${ROLLBACK_REASON}"

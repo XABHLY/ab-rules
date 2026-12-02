@@ -133,3 +133,72 @@ def test_project_compiles_with_zero_unexpected_conflicts():
     assert sources
     conflicts = audit_conflicts(compiled, overrides)
     assert all(c.classification == "expected_override" for c in conflicts)
+
+
+def test_upstream_dedup_respects_mode_scope_and_same_priority():
+    from ab_rules.compiler import _merge_domains
+    from ab_rules.fetcher import Feed, Fetched
+
+    whitelist_direct = RuleGroup(
+        id="wl_direct", name="WL Direct", priority=40,
+        policy_grouped="DIRECT", policy_lite="DIRECT", policy_v2rayn="direct",
+        mode_scope="whitelist", description="WL only", rules=(),
+    )
+    both_proxy = RuleGroup(
+        id="both_proxy", name="Both Proxy", priority=60,
+        policy_grouped="Gaming", policy_lite="PROXY", policy_v2rayn="proxy",
+        mode_scope="both", description="Both modes", rules=(),
+    )
+    same_prio_proxy = RuleGroup(
+        id="same_prio", name="Same Prio", priority=40,
+        policy_grouped="DevTools", policy_lite="PROXY", policy_v2rayn="proxy",
+        mode_scope="whitelist", description="Same prio", rules=(),
+    )
+    dup = RuleEntry("domain_suffix", "shared.example.com", "feed")
+    feeds = (
+        Fetched(Feed("f1", "wl_direct", "surge", "domains", "https://raw.githubusercontent.com/a/b"), b"", (dup,), "0" * 64),
+        Fetched(Feed("f2", "both_proxy", "surge", "domains", "https://raw.githubusercontent.com/a/b"), b"", (dup,), "0" * 64),
+        Fetched(Feed("f3", "same_prio", "surge", "domains", "https://raw.githubusercontent.com/a/b"), b"", (dup,), "0" * 64),
+    )
+    merged, _ = _merge_domains([whitelist_direct, both_proxy, same_prio_proxy], feeds)
+    by_id = {g.id: g for g in merged}
+    # Whitelist-only higher group MUST NOT suppress a both-mode lower group (would break blacklist!)
+    assert dup in by_id["both_proxy"].rules
+    # Same-priority group MUST NOT be silently suppressed (must reach conflict audit!)
+    assert dup in by_id["same_prio"].rules
+
+
+def test_xray_dns_preserves_gaming_direct_before_gaming_proxy():
+    from ab_rules.render_v2rayn import dns_template
+
+    root = Path(__file__).resolve().parents[1]
+    compiled, _, _ = compile_project(root, online=False)
+    doc = dns_template(compiled)
+    servers = doc["dns"]["servers"]
+    direct_idx = next(i for i, s in enumerate(servers) if "full:download.epicgames.com" in s.get("domains", []))
+    proxy_idx = next(i for i, s in enumerate(servers) if "domain:epicgames.com" in s.get("domains", []))
+    assert direct_idx < proxy_idx
+    assert "alidns.com" in servers[direct_idx]["address"]
+
+
+def test_report_nexus_rejects_spoofed_localhost_http(monkeypatch):
+    import argparse
+    from ab_rules.cli import _cmd_report_nexus
+
+    monkeypatch.setenv("RULES_SYNC_TOKEN", "dummy-token-for-test-only")
+    args = argparse.Namespace(
+        url="http://localhost.attacker.example/api/v1/rules/ci-report",
+        token_env="RULES_SYNC_TOKEN",
+        allow_missing_token=False,
+        trigger="github_actions",
+        version="v1.0.0",
+        previous_version="",
+        status="succeeded",
+        manifest="",
+        validation_report="",
+        release_url="",
+        duration_ms=0,
+        detail="",
+    )
+    with pytest.raises(RulesError):
+        _cmd_report_nexus(args)

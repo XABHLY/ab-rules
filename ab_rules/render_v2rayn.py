@@ -29,29 +29,43 @@ def routing_rules(compiled: CompiledRuleset, mode: Mode, *, multi: bool = False)
 
 
 def dns_template(compiled: CompiledRuleset) -> dict[str, object]:
-    system = []
-    direct = []
-    foreign = []
+    # Preserve exact compiled priority order in Xray's ordered DNS server list so high-priority
+    # direct exceptions (e.g. download.epicgames.com in gaming_direct) match CN DoH before broader
+    # proxy parents (e.g. epicgames.com in gaming_proxy) match foreign DoH.
+    runs: list[tuple[str, list[str]]] = []
     for group in compiled.for_mode("whitelist"):
         values = [xray_domain(rule) for rule in group.rules if rule.kind in DOMAIN_KINDS]
+        if not values:
+            continue
         if group.id in DNS_SYSTEM_GROUPS:
-            system.extend(values)
+            bucket = "system"
         elif group.policy_v2rayn == "direct":
-            direct.extend(values)
+            bucket = "direct"
         elif group.policy_v2rayn == "proxy":
-            foreign.extend(values)
-    # Xray prioritizes matching DNS server domains in order. Place explicit international exceptions first.
+            bucket = "foreign"
+        else:
+            continue
+        if runs and runs[-1][0] == bucket:
+            runs[-1][1].extend(values)
+        else:
+            runs.append((bucket, list(values)))
+
+    servers: list[dict[str, object]] = []
+    for bucket, domains in runs:
+        if bucket == "system":
+            servers.append({"address": "localhost", "domains": domains, "skipFallback": True})
+        elif bucket == "direct":
+            servers.append({"address": "https+local://dns.alidns.com/dns-query", "domains": domains, "skipFallback": True})
+        else:
+            servers.append({"address": "https://1.1.1.1/dns-query", "domains": domains})
+    servers.append({"address": "https://1.1.1.1/dns-query"})
+    servers.append({"address": "223.5.5.5", "domains": ["full:dns.alidns.com", "full:doh.pub"], "skipFallback": True, "tag": "ab-dns-cn"})
     return {
         "dns": {
             "queryStrategy": "UseIPv4",
             "disableFallbackIfMatch": True,
             "tag": "ab-dns",
-            "servers": [
-                {"address": "localhost", "domains": system, "skipFallback": True},
-                {"address": "https://1.1.1.1/dns-query", "domains": foreign},
-                {"address": "https+local://dns.alidns.com/dns-query", "domains": direct, "skipFallback": True},
-                {"address": "223.5.5.5", "domains": direct, "skipFallback": True, "tag": "ab-dns-cn"},
-            ],
+            "servers": servers,
         },
         "routing": {"domainStrategy": "AsIs", "rules": [
             {"type": "field", "inboundTag": ["ab-dns-cn"], "outboundTag": "direct"},

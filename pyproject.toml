@@ -24,6 +24,6 @@ include = ["ab_rules*"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"
-addopts = "-ra -p no:cacheprovider --basetemp=.pytest-tmp"
+addopts = "-ra -p no:cacheprovider"
 testpaths = ["tests"]
 pythonpath = ["."]

@@ -19,9 +19,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SINGBOX_VERSION: "1.14.6"
+      SINGBOX_SHA256: "273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -34,14 +37,16 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Install sing-box ${{ env.SINGBOX_VERSION }}
+      - name: Install verified sing-box ${{ env.SINGBOX_VERSION }}
         run: |
           set -euo pipefail
           curl -fsSL --proto '=https' --tlsv1.2 \
             "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-amd64.tar.gz" \
             -o /tmp/sing-box.tar.gz
+          echo "${SINGBOX_SHA256}  /tmp/sing-box.tar.gz" | sha256sum -c -
           tar -xzf /tmp/sing-box.tar.gz -C /tmp
           install -m 0755 "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64/sing-box" /usr/local/bin/sing-box
+          rm -rf /tmp/sing-box.tar.gz "/tmp/sing-box-${SINGBOX_VERSION}-linux-amd64"
           sing-box version
 
       - name: Run unit, dedup, conflict, security, and binary tests
@@ -70,4 +75,5 @@ jobs:
         with:
           name: ci-audit-failure
           path: .ab-rules-audit/
+          include-hidden-files: true
           retention-days: 14

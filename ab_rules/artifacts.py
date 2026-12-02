@@ -107,13 +107,20 @@ def build(root: Path, version: str, base_url: str, *, online: bool, binary: str 
         write_text(product / SUMS, checksum_text({**files, MANIFEST: sha256(product / MANIFEST)}))
         scan_directory_for_secrets(product)
         write_json(audit_dir / MANIFEST, manifest)
-        backup = stage / "previous"
+        # Keep previous dist outside the auto-cleaned scratch dir so restore never gets wiped on failure.
+        backup = root / f".dist.prev.{os.getpid()}"
+        if backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
+        moved_previous = False
         if target.exists():
             target.replace(backup)
+            moved_previous = True
         try:
             product.replace(target)
         except OSError:
-            if backup.exists():
+            if moved_previous and backup.exists() and not target.exists():
                 backup.replace(target)
             raise
+        if moved_previous and backup.exists():
+            shutil.rmtree(backup, ignore_errors=True)
     return manifest

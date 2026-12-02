@@ -6,7 +6,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any, cast
 
-from .conflict import Override
+from .conflict import Override, audit_conflicts
 from .dedup import compact
 from .fetcher import Fetched, configuration, fetch_feeds
 from .io import sha256
@@ -76,9 +76,12 @@ def _merge_domains(groups: list[RuleGroup], feeds: tuple[Fetched, ...]) -> tuple
                     return True
         return False
 
+    def mode_covered(prior_mode: str, candidate_mode: str) -> bool:
+        return prior_mode == "both" or prior_mode == candidate_mode
+
     result = []
     excluded = 0
-    claimed: dict[tuple[str, str], set[str]] = {}
+    claimed: dict[tuple[str, str], list[tuple[int, str, str]]] = {}
     for group in sorted(groups, key=lambda item: (item.priority, item.id)):
         additions = []
         for fetched in feeds:
@@ -86,15 +89,19 @@ def _merge_domains(groups: list[RuleGroup], feeds: tuple[Fetched, ...]) -> tuple
                 continue
             for rule in fetched.entries:
                 prior_owners = claimed.get((rule.kind, rule.value), ())
-                if (
-                    excludes(rule, group.allowlist)
-                    or reserved(rule, group)
-                    or any(policies[key] != group.policy_grouped for key in prior_owners)
-                ):
+                suppressed_by_prior = any(
+                    prior_priority < group.priority
+                    and prior_policy != group.policy_grouped
+                    and mode_covered(prior_mode, group.mode_scope)
+                    for prior_priority, prior_policy, prior_mode in prior_owners
+                )
+                if excludes(rule, group.allowlist) or reserved(rule, group) or suppressed_by_prior:
                     excluded += 1
                 else:
                     additions.append(rule)
-                    claimed.setdefault((rule.kind, rule.value), set()).add(group.id)
+                    claimed.setdefault((rule.kind, rule.value), []).append(
+                        (group.priority, group.policy_grouped, group.mode_scope)
+                    )
         result.append(replace(group, rules=group.rules + tuple(additions)))
     return result, excluded
 
@@ -131,6 +138,20 @@ def compile_project(root: Path, *, online: bool = False, binary: str | None = No
         raise RulesError("CN GeoIP 快照必须包含 IPv4 与 IPv6")
     if any(rule.kind == "geoip" for group in groups if group.id != "cn_direct" for rule in group.rules):
         raise RulesError("GEOIP 底座只能用于 cn_direct")
+    # Audit raw custom rules BEFORE upstream merging & parent-child compression so no upstream feed
+    # or intra-group dedup can ever mask an undeclared custom-vs-custom conflict.
+    raw_custom = CompiledRuleset(tuple(sorted(groups, key=lambda item: (item.priority, item.id))), networks, 0, 0)
+    custom_only = CompiledRuleset(
+        tuple(
+            replace(group, rules=tuple(rule for rule in group.rules if rule.source == "custom"))
+            for group in raw_custom.groups
+        ),
+        networks,
+        0,
+        0,
+    )
+    if any(item.classification == "unexpected_conflict" for item in audit_conflicts(custom_only, overrides)):
+        raise RulesError("手工规则存在未声明冲突（压缩合并前拦截）")
     return compact(groups, networks, excluded), overrides, sources
 
 

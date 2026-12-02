@@ -104,10 +104,17 @@ def _cmd_report_nexus(args: argparse.Namespace) -> int:
         return 0 if args.allow_missing_token else 2
 
     url = args.url.strip()
-    if not (url.startswith("https://") or url.startswith("http://127.0.0.1") or url.startswith("http://localhost")):
-        raise RulesError("AB Nexus 回报地址必须使用 HTTPS（或本地回环测试地址）")
-    if url.startswith("https://"):
+    from urllib.parse import urlsplit
+    parsed = urlsplit(url)
+    if parsed.username is not None or parsed.password is not None or not parsed.hostname:
+        raise RulesError("AB Nexus 回报地址格式无效或包含凭据")
+    if parsed.scheme == "http":
+        if parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
+            raise RulesError("AB Nexus 回报地址必须使用 HTTPS（仅允许本地回环测试使用 HTTP）")
+    elif parsed.scheme == "https":
         check_https(url)
+    else:
+        raise RulesError("AB Nexus 回报地址必须使用 HTTPS（或本地回环测试地址）")
     check_scalar(args.version)
 
     manifest: dict[str, Any] = {}

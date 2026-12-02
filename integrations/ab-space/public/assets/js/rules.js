@@ -245,7 +245,8 @@
       var verified =
         manifest &&
         (manifest.singbox_compiled !== undefined ? manifest.singbox_compiled : manifest.singbox_verified);
-      sbEl.textContent = verified === false ? "JSON 就绪" : "sing-box 1.14 ✓";
+      sbEl.textContent =
+        verified === true ? "sing-box 1.14 ✓" : verified === false ? "仅 JSON 产物" : "待校验";
     }
   }
 
